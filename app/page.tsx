@@ -12,6 +12,8 @@ import { ThreadSidebar } from "@/components/thread-sidebar";
 import { ConfigSettings } from "@/components/config-settings";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { ExportConversation } from "@/components/export-conversation";
+import { ResearchProgress, type ResearchStage } from "@/components/research-progress";
+import { ConversationSearch } from "@/components/conversation-search";
 import { useAppStore } from "@/store/app-store";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import {
@@ -33,7 +35,12 @@ export default function Home() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const [streamingContent, setStreamingContent] = useState<string>("");
   const updateTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const { isOnline, wasOffline } = useNetworkStatus();
+  const [researchStage, setResearchStage] = useState<ResearchStage | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<number[]>([]);
+  const [currentSearchIndex, setCurrentSearchIndex] = useState(0);
+  const { isOnline, wasOffline} = useNetworkStatus();
 
   const {
     messages,
@@ -73,6 +80,65 @@ export default function Home() {
       toast.success("네트워크 연결이 복구되었습니다");
     }
   }, [isOnline, wasOffline, mounted]);
+
+  // Keyboard shortcut for search (Cmd+F / Ctrl+F)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "f") {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Search handler
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+
+    if (!query.trim()) {
+      setSearchResults([]);
+      setCurrentSearchIndex(0);
+      return;
+    }
+
+    // Find all message indices that contain the search query
+    const results: number[] = [];
+    messages.forEach((message, index) => {
+      if (message.content.toLowerCase().includes(query.toLowerCase())) {
+        results.push(index);
+      }
+    });
+
+    setSearchResults(results);
+    setCurrentSearchIndex(0);
+  };
+
+  // Navigate to next search result
+  const handleNextResult = () => {
+    if (searchResults.length > 0) {
+      setCurrentSearchIndex((prev) => (prev + 1) % searchResults.length);
+    }
+  };
+
+  // Navigate to previous search result
+  const handlePreviousResult = () => {
+    if (searchResults.length > 0) {
+      setCurrentSearchIndex((prev) =>
+        prev === 0 ? searchResults.length - 1 : prev - 1
+      );
+    }
+  };
+
+  // Close search
+  const handleCloseSearch = () => {
+    setIsSearchOpen(false);
+    setSearchQuery("");
+    setSearchResults([]);
+    setCurrentSearchIndex(0);
+  };
 
   // Load server threads on mount
   useEffect(() => {
@@ -175,6 +241,7 @@ export default function Home() {
 
       // Initialize streaming state
       setStreamingContent("");
+      setResearchStage({ stage: "planning", message: "리서치 계획을 수립하고 있습니다..." });
       let bufferContent = "";
 
       // Create thread if needed
@@ -235,10 +302,41 @@ export default function Home() {
             break;
           }
 
+          // Update research stage based on event metadata
+          if (chunk.event === "metadata" || chunk.event === "updates") {
+            const metadata = chunk.data;
+
+            // Try to extract stage information from metadata
+            if (metadata && typeof metadata === "object") {
+              const metadataStr = JSON.stringify(metadata).toLowerCase();
+
+              if (metadataStr.includes("research") || metadataStr.includes("search")) {
+                setResearchStage({
+                  stage: "researching",
+                  message: "웹 리서치를 진행하고 있습니다...",
+                });
+              } else if (metadataStr.includes("analyz")) {
+                setResearchStage({
+                  stage: "analyzing",
+                  message: "수집된 정보를 분석하고 있습니다...",
+                });
+              } else if (metadataStr.includes("writ") || metadataStr.includes("generat")) {
+                setResearchStage({
+                  stage: "writing",
+                  message: "최종 답변을 작성하고 있습니다...",
+                });
+              }
+            }
+          }
+
           // Handle different chunk types
           if (chunk.event === "messages/partial") {
             const message = chunk.data?.[0];
             if (message?.content && typeof message.content === "string") {
+              setResearchStage({
+                stage: "writing",
+                message: "답변을 생성하고 있습니다...",
+              });
               scheduleUpdate(message.content);
             }
           } else if (chunk.event === "values") {
@@ -273,12 +371,8 @@ export default function Home() {
         // Clear streaming state
         setStreamingContent("");
 
-        // Save to store with duration
-        setMessages([
-          ...messages,
-          { role: "user", content },
-          { role: "assistant", content: bufferContent, duration },
-        ]);
+        // Add assistant message with duration
+        addMessage({ role: "assistant", content: bufferContent, duration });
         updateThreadMetadata(threadId, "assistant", bufferContent);
       }
     } catch (error) {
@@ -329,6 +423,7 @@ export default function Home() {
         updateTimerRef.current = null;
       }
       setStreamingContent("");
+      setResearchStage(null);
       abortControllerRef.current = null;
       setIsStreaming(false);
     }
@@ -338,6 +433,17 @@ export default function Home() {
 
   return (
     <ErrorBoundary>
+      {/* Conversation Search */}
+      <ConversationSearch
+        isOpen={isSearchOpen}
+        onClose={handleCloseSearch}
+        onSearch={handleSearch}
+        currentIndex={currentSearchIndex}
+        totalResults={searchResults.length}
+        onNext={handleNextResult}
+        onPrevious={handlePreviousResult}
+      />
+
       <div className="flex h-screen bg-background">
       {/* Sidebar */}
       {sidebarOpen && (
@@ -403,6 +509,9 @@ export default function Home() {
       {/* Messages Area */}
       <ScrollArea ref={scrollRef} className="flex-1">
         <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
+          {/* Research Progress Indicator */}
+          {researchStage && <ResearchProgress researchStage={researchStage} />}
+
           {messages.length === 0 && !streamingContent ? (
             <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center space-y-4 fade-in">
               <div className="rounded-full bg-primary/10 p-6">
