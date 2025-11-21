@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { MessageSquare, Trash2, Plus, Search, X } from "lucide-react";
+import { MessagesSquare, Trash2, PlusCircle, Search, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ko } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -74,7 +74,7 @@ export function ThreadSidebar({
               className="h-8 w-8 p-0"
               title="새 대화"
             >
-              <Plus className="h-4 w-4" />
+              <PlusCircle className="h-4 w-4" />
             </Button>
           </div>
 
@@ -115,7 +115,7 @@ export function ThreadSidebar({
           <div className="p-2 space-y-1">
             {sortedThreads.length === 0 ? (
               <div className="p-8 text-center">
-                <MessageSquare className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
+                <MessagesSquare className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
                 <p className="text-sm text-muted-foreground">
                   아직 대화 기록이 없습니다
                 </p>
@@ -145,7 +145,7 @@ export function ThreadSidebar({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <MessageSquare className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        <MessagesSquare className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
                         <h3
                           className={cn(
                             "text-sm font-medium truncate",

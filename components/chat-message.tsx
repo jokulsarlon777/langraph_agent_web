@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark, oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { useTheme } from "next-themes";
-import { User, Bot, Copy, Check, Clock, Edit2, X as XIcon, Send } from "lucide-react";
+import { UserRound, Sparkles, Copy, CheckCheck, Clock, PencilLine, X as XIcon, SendHorizontal } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -68,7 +68,7 @@ function CodeBlock({ inline, className, children, ...props }: any) {
         title="코드 복사"
       >
         {copied ? (
-          <Check className="h-4 w-4 text-green-500" />
+          <CheckCheck className="h-4 w-4 text-green-500" />
         ) : (
           <Copy className="h-4 w-4" />
         )}
@@ -160,9 +160,9 @@ export const ChatMessage = memo(function ChatMessage({
                   )}
                 >
                   {isUser ? (
-                    <User className="h-3.5 w-3.5" />
+                    <UserRound className="h-3.5 w-3.5" />
                   ) : (
-                    <Bot className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5" />
                   )}
                 </AvatarFallback>
               </Avatar>
@@ -185,7 +185,7 @@ export const ChatMessage = memo(function ChatMessage({
                   className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
                   title="메시지 수정"
                 >
-                  <Edit2 className="h-3.5 w-3.5" />
+                  <PencilLine className="h-3.5 w-3.5" />
                 </Button>
               )}
               <Button
@@ -195,7 +195,7 @@ export const ChatMessage = memo(function ChatMessage({
                 className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-primary" />
+                  <CheckCheck className="h-3.5 w-3.5 text-primary" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}

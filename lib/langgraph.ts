@@ -157,40 +157,47 @@ export async function* streamMessage(
     },
   ];
 
-  // Prepare input data with deep research params
+  // Prepare input data (only messages, not config params)
   const inputData: any = {
     messages: inputMessages,
   };
 
-  // Add deep research params if provided
+  // Prepare configuration parameters (separate from input)
+  const configParams: any = {};
+
+  // Add deep research params to config if provided
   if (deepResearchParams) {
     if (deepResearchParams.max_structured_output_retries !== undefined) {
-      inputData.max_structured_output_retries =
+      configParams.max_structured_output_retries =
         deepResearchParams.max_structured_output_retries;
     }
     if (deepResearchParams.allow_clarification !== undefined) {
-      inputData.allow_clarification = deepResearchParams.allow_clarification;
+      configParams.allow_clarification = deepResearchParams.allow_clarification;
     }
     if (deepResearchParams.max_concurrent_research_units !== undefined) {
-      inputData.max_concurrent_research_units =
+      configParams.max_concurrent_research_units =
         deepResearchParams.max_concurrent_research_units;
     }
     if (deepResearchParams.max_researcher_iterations !== undefined) {
-      inputData.max_researcher_iterations =
+      configParams.max_researcher_iterations =
         deepResearchParams.max_researcher_iterations;
     }
   }
 
-  // Debug: Log final input data
+  // Debug: Log final input data and config
   console.log("📤 Sending to LangGraph:", {
     threadId,
     assistantId,
     inputData,
+    configParams,
   });
 
-  // Stream the response
+  // Stream the response with config parameters in the correct place
   const stream = await client.runs.stream(threadId, assistantId, {
     input: inputData,
+    config: {
+      configurable: configParams,
+    },
     streamMode: ["updates", "values", "messages"],
   });
 

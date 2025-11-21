@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Loader2, Search, FileText, PenTool, CheckCircle2 } from "lucide-react";
+import { Loader2, SearchCheck, Lightbulb, Pencil, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -21,13 +21,13 @@ interface ResearchProgressProps {
 
 const stageConfig = {
   planning: {
-    icon: FileText,
+    icon: Lightbulb,
     label: "계획 수립",
     color: "text-blue-500",
     bgColor: "bg-blue-500/10",
   },
   researching: {
-    icon: Search,
+    icon: SearchCheck,
     label: "리서치 중",
     color: "text-purple-500",
     bgColor: "bg-purple-500/10",
@@ -39,7 +39,7 @@ const stageConfig = {
     bgColor: "bg-amber-500/10",
   },
   writing: {
-    icon: PenTool,
+    icon: Pencil,
     label: "작성 중",
     color: "text-green-500",
     bgColor: "bg-green-500/10",

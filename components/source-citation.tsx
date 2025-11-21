@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { ExternalLink, FileText } from "lucide-react";
+import { ArrowUpRight, FileStack } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { Source } from "@/lib/types";
@@ -23,7 +23,7 @@ export const SourceCitation = memo(function SourceCitation({
     <Card className={cn("mt-3 border-primary/10 bg-muted/30", className)}>
       <CardHeader className="pb-2 pt-3">
         <CardTitle className="text-xs font-semibold flex items-center gap-1.5 text-muted-foreground">
-          <FileText className="h-3.5 w-3.5" />
+          <FileStack className="h-3.5 w-3.5" />
           참고 자료 ({sources.length})
         </CardTitle>
       </CardHeader>
@@ -44,7 +44,7 @@ export const SourceCitation = memo(function SourceCitation({
                 <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors truncate">
                   {source.title}
                 </span>
-                <ExternalLink className="h-3 w-3 text-muted-foreground/50 group-hover:text-primary flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowUpRight className="h-3 w-3 text-muted-foreground/50 group-hover:text-primary flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
               {source.snippet && (
                 <p className="text-[10px] text-muted-foreground/70 line-clamp-2 mt-0.5">

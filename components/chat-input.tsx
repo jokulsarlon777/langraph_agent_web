@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, KeyboardEvent } from "react";
-import { Send, Zap, StopCircle } from "lucide-react";
+import { SendHorizontal, Zap, CircleStop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -89,7 +89,7 @@ export function ChatInput({
             variant="destructive"
             className="absolute bottom-3 right-3 h-10 w-10 rounded-xl bg-gradient-to-br from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 shadow-md"
           >
-            <StopCircle className="h-4.5 w-4.5" />
+            <CircleStop className="h-4.5 w-4.5" />
           </Button>
         ) : (
           <Button
@@ -98,7 +98,7 @@ export function ChatInput({
             size="icon"
             className="absolute bottom-3 right-3 h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-primary/90 hover:from-primary/90 hover:to-primary shadow-md"
           >
-            <Send className="h-4.5 w-4.5" />
+            <SendHorizontal className="h-4.5 w-4.5" />
           </Button>
         )}
       </div>
