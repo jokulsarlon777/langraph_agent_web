@@ -1,11 +1,18 @@
 // Core types for the Research Agent application
 
+export interface Source {
+  title: string;
+  url: string;
+  snippet?: string;
+}
+
 export interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp?: string;
   tags?: string[];
   duration?: number; // Duration in milliseconds for assistant messages
+  sources?: Source[]; // Sources/citations used in the response
 }
 
 export interface Thread {

@@ -6,16 +6,20 @@ import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark, oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { useTheme } from "next-themes";
-import { User, Bot, Copy, Check, Clock } from "lucide-react";
+import { User, Bot, Copy, Check, Clock, Edit2, X as XIcon, Send } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { SourceCitation } from "@/components/source-citation";
 import type { Message } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface ChatMessageProps {
   message: Message;
   className?: string;
+  onEdit?: (newContent: string) => void;
+  isEditable?: boolean;
 }
 
 function CodeBlock({ inline, className, children, ...props }: any) {
@@ -73,14 +77,48 @@ function CodeBlock({ inline, className, children, ...props }: any) {
   );
 }
 
-export const ChatMessage = memo(function ChatMessage({ message, className }: ChatMessageProps) {
+export const ChatMessage = memo(function ChatMessage({
+  message,
+  className,
+  onEdit,
+  isEditable = false
+}: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedContent, setEditedContent] = useState(message.content);
   const isUser = message.role === "user";
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(message.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleStartEdit = () => {
+    setIsEditing(true);
+    setEditedContent(message.content);
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setEditedContent(message.content);
+  };
+
+  const handleSaveEdit = () => {
+    if (editedContent.trim() && editedContent !== message.content && onEdit) {
+      onEdit(editedContent.trim());
+      setIsEditing(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      handleSaveEdit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      handleCancelEdit();
+    }
   };
 
   const formatDuration = (ms: number) => {
@@ -139,6 +177,17 @@ export const ChatMessage = memo(function ChatMessage({ message, className }: Cha
                   <span className="font-medium">{formatDuration(message.duration)}</span>
                 </div>
               )}
+              {isUser && isEditable && !isEditing && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleStartEdit}
+                  className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="메시지 수정"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -155,24 +204,65 @@ export const ChatMessage = memo(function ChatMessage({ message, className }: Cha
           </div>
         </CardHeader>
         <CardContent>
-          <div className="prose prose-sm max-w-none dark:prose-invert prose-p:leading-relaxed prose-pre:bg-muted prose-pre:text-foreground">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                a: ({ node, ...props }) => (
-                  <a
-                    {...props}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary underline decoration-primary/30 hover:decoration-primary transition-colors"
-                  />
-                ),
-                code: CodeBlock,
-              }}
-            >
-              {message.content}
-            </ReactMarkdown>
-          </div>
+          {isEditing ? (
+            <div className="space-y-3">
+              <Textarea
+                value={editedContent}
+                onChange={(e) => setEditedContent(e.target.value)}
+                onKeyDown={handleKeyDown}
+                className="min-h-[100px] resize-y"
+                placeholder="메시지 내용..."
+                autoFocus
+              />
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Cmd/Ctrl + Enter로 저장, Esc로 취소</span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCancelEdit}
+                    className="h-7"
+                  >
+                    <XIcon className="h-3.5 w-3.5 mr-1" />
+                    취소
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleSaveEdit}
+                    disabled={!editedContent.trim() || editedContent === message.content}
+                    className="h-7"
+                  >
+                    <Send className="h-3.5 w-3.5 mr-1" />
+                    저장 및 재전송
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="prose prose-sm max-w-none dark:prose-invert prose-p:leading-relaxed prose-pre:bg-muted prose-pre:text-foreground">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    a: ({ node, ...props }) => (
+                      <a
+                        {...props}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary underline decoration-primary/30 hover:decoration-primary transition-colors"
+                      />
+                    ),
+                    code: CodeBlock,
+                  }}
+                >
+                  {message.content}
+                </ReactMarkdown>
+              </div>
+              {message.sources && message.sources.length > 0 && (
+                <SourceCitation sources={message.sources} />
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -41,6 +41,7 @@ export default function Home() {
   const [searchResults, setSearchResults] = useState<number[]>([]);
   const [currentSearchIndex, setCurrentSearchIndex] = useState(0);
   const { isOnline, wasOffline} = useNetworkStatus();
+  const sourcesRef = useRef<Map<string, { title: string; url: string; snippet?: string }>>(new Map());
 
   const {
     messages,
@@ -140,6 +141,18 @@ export default function Home() {
     setCurrentSearchIndex(0);
   };
 
+  // Handle message edit
+  const handleEditMessage = async (messageIndex: number, newContent: string) => {
+    // Remove messages after the edited message
+    const updatedMessages = messages.slice(0, messageIndex);
+
+    // Update the messages state
+    setMessages(updatedMessages);
+
+    // Resend the edited message
+    await handleSendMessage(newContent);
+  };
+
   // Load server threads on mount
   useEffect(() => {
     const loadThreads = async () => {
@@ -228,6 +241,77 @@ export default function Home() {
     }
   };
 
+  // Extract sources from various data structures
+  const extractSourcesFromData = (data: any) => {
+    if (!data || typeof data !== "object") return;
+
+    try {
+      // Recursively search for source-like data
+      const traverse = (obj: any, depth = 0) => {
+        if (depth > 5) return; // Prevent infinite recursion
+
+        if (Array.isArray(obj)) {
+          obj.forEach(item => traverse(item, depth + 1));
+          return;
+        }
+
+        if (typeof obj !== "object" || obj === null) return;
+
+        // Look for URL patterns
+        if (obj.url && typeof obj.url === "string") {
+          const url = obj.url;
+          const title = obj.title || obj.name || obj.label || extractDomainFromUrl(url);
+          const snippet = obj.snippet || obj.description || obj.summary || undefined;
+
+          sourcesRef.current.set(url, { url, title, snippet });
+        }
+
+        // Look for common search result structures
+        if (obj.results && Array.isArray(obj.results)) {
+          obj.results.forEach((result: any) => {
+            if (result.url) {
+              const url = result.url;
+              const title = result.title || result.name || extractDomainFromUrl(url);
+              const snippet = result.snippet || result.description || undefined;
+              sourcesRef.current.set(url, { url, title, snippet });
+            }
+          });
+        }
+
+        // Look for tool calls
+        if (obj.tool_calls && Array.isArray(obj.tool_calls)) {
+          obj.tool_calls.forEach((call: any) => traverse(call.args, depth + 1));
+        }
+
+        // Look for messages with tool calls
+        if (obj.messages && Array.isArray(obj.messages)) {
+          obj.messages.forEach((msg: any) => traverse(msg, depth + 1));
+        }
+
+        // Continue traversing
+        Object.values(obj).forEach(value => {
+          if (typeof value === "object" && value !== null) {
+            traverse(value, depth + 1);
+          }
+        });
+      };
+
+      traverse(data);
+    } catch (error) {
+      console.error("Error extracting sources:", error);
+    }
+  };
+
+  // Extract domain from URL for fallback title
+  const extractDomainFromUrl = (url: string): string => {
+    try {
+      const urlObj = new URL(url);
+      return urlObj.hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  };
+
   const handleSendMessage = async (content: string) => {
     const startTime = Date.now();
     // Create new AbortController for this request
@@ -243,6 +327,7 @@ export default function Home() {
       setStreamingContent("");
       setResearchStage({ stage: "planning", message: "리서치 계획을 수립하고 있습니다..." });
       let bufferContent = "";
+      sourcesRef.current.clear(); // Clear sources for new message
 
       // Create thread if needed
       const client = createLangGraphClient(apiUrl || LANGGRAPH_API_URL, apiKey);
@@ -306,7 +391,7 @@ export default function Home() {
           if (chunk.event === "metadata" || chunk.event === "updates") {
             const metadata = chunk.data;
 
-            // Try to extract stage information from metadata
+            // Try to extract stage information and sources from metadata
             if (metadata && typeof metadata === "object") {
               const metadataStr = JSON.stringify(metadata).toLowerCase();
 
@@ -326,6 +411,9 @@ export default function Home() {
                   message: "최종 답변을 작성하고 있습니다...",
                 });
               }
+
+              // Extract sources from metadata/updates
+              extractSourcesFromData(metadata);
             }
           }
 
@@ -339,12 +427,26 @@ export default function Home() {
               });
               scheduleUpdate(message.content);
             }
+            // Extract sources from message data
+            if (message) {
+              extractSourcesFromData(message);
+            }
           } else if (chunk.event === "values") {
             const msgs = chunk.data?.messages || [];
             const lastMsg = msgs[msgs.length - 1];
             if (lastMsg?.content) {
               scheduleUpdate(lastMsg.content);
             }
+            // Extract sources from all messages in values
+            msgs.forEach((msg: any) => extractSourcesFromData(msg));
+
+            // Also check the entire chunk data for sources
+            extractSourcesFromData(chunk.data);
+          }
+
+          // Log chunk for debugging (remove this after testing)
+          if (chunk.event !== "messages/partial") {
+            console.log("📦 Chunk event:", chunk.event, "data:", chunk.data);
           }
         }
 
@@ -371,8 +473,16 @@ export default function Home() {
         // Clear streaming state
         setStreamingContent("");
 
-        // Add assistant message with duration
-        addMessage({ role: "assistant", content: bufferContent, duration });
+        // Collect sources
+        const sources = Array.from(sourcesRef.current.values());
+
+        // Add assistant message with duration and sources
+        addMessage({
+          role: "assistant",
+          content: bufferContent,
+          duration,
+          sources: sources.length > 0 ? sources : undefined
+        });
         updateThreadMetadata(threadId, "assistant", bufferContent);
       }
     } catch (error) {
@@ -528,7 +638,11 @@ export default function Home() {
             <>
               {messages.map((message, index) => (
                 <div key={`${message.role}-${index}`} className="fade-in">
-                  <ChatMessage message={message} />
+                  <ChatMessage
+                    message={message}
+                    isEditable={message.role === "user" && index === messages.length - 2}
+                    onEdit={(newContent) => handleEditMessage(index, newContent)}
+                  />
                 </div>
               ))}
               {streamingContent && (
